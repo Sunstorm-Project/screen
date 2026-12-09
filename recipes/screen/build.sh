@@ -1,7 +1,7 @@
 PKG_CODE="SSTscrn"
 VERSION="5.0.1"
 URL="https://ftpmirror.gnu.org/gnu/screen/screen-5.0.1.tar.gz"
-SHA256=""
+SHA256="2dae36f4db379ffcd14b691596ba6ec18ac3a9e22bc47ac239789ab58409869d"
 
 build_screen() {
     banner "Building: screen ${VERSION}"
