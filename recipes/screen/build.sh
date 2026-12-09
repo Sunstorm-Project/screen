@@ -20,6 +20,7 @@ build_screen() {
     cd "${WORK}/screen-${VERSION}"
     patch -p1 < "${PACKAGES_DIR}/screen/closeallfiles-enosys.patch" || return 1
     patch -p1 < "${PACKAGES_DIR}/screen/solaris-pty-handoff.patch" || return 1
+    patch -p1 < "${PACKAGES_DIR}/screen/solaris-pty-read.patch" || return 1
 
     source_sst_cache
 
