@@ -1,0 +1,16 @@
+--- a/misc.c
++++ b/misc.c
+@@ -166,6 +166,13 @@
+ 			pfd[z++].fd = fd;
+ 
+ 		ret = poll(pfd, fd - i, 0);
++		/* Solaris 7 can reject a poll scan of unused descriptors. */
++		if (ret < 0 && errno == ENOSYS) {
++			for (; i < maxfd; i++)
++				if (i != except)
++					close(i);
++			return;
++		}
+ 		if (ret < 0)
+ 			Panic(errno, "poll");
+ 
