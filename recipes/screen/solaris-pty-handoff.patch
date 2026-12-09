@@ -1,0 +1,93 @@
+--- a/pty.c
++++ b/pty.c
+@@ -46,6 +46,23 @@
+ 
+ int pty_preopen = 0;
+ 
++#ifdef __sun
++static int handoff_master = -1;
++static int handoff_slave = -1;
++#endif
++
++void ReleasePTYSlave(int master)
++{
++#ifdef __sun
++	if (master == handoff_master && handoff_slave >= 0) {
++		close(handoff_slave);
++		handoff_master = handoff_slave = -1;
++	}
++#else
++	(void)master;
++#endif
++}
++
+ /***************************************************************/
+ 
+ int OpenPTY(char **ttyn)
+@@ -55,7 +72,14 @@
+ 
+ 	if (openpty(&f, &s, TtyName, NULL, NULL) != 0)
+ 		return -1;
++#ifdef __sun
++	/* Closing the last STREAMS slave queues EOF on the master. */
++	ReleasePTYSlave(handoff_master);
++	handoff_master = f;
++	handoff_slave = s;
++#else
+ 	close(s);
++#endif
+ 
+ 	tcflush(f, TCIOFLUSH);
+ #if defined(LOCKPTY) && defined(TIOCEXCL) && defined(TIOCNXCL)
+@@ -69,6 +93,7 @@
+ 
+ int ClosePTY(int fd)
+ {
++	ReleasePTYSlave(fd);
+ #if defined(LOCKPTY) && defined(TIOCEXCL) && defined(TIOCNXCL)
+ 	(void)ioctl(fd, TIOCNXCL, NULL);
+ #endif
+--- a/pty.h
++++ b/pty.h
+@@ -3,6 +3,7 @@
+ 
+ int   OpenPTY (char **);
+ int  ClosePTY (int);
++void ReleasePTYSlave(int);
+ 
+ /* global variables */
+ 
+--- a/window.c
++++ b/window.c
+@@ -1033,6 +1033,7 @@
+ 		}
+ 	}
+ #endif
++	ReleasePTYSlave(pwin ? pwin->p_ptyfd : win->w_ptyfd);
+ 	proc = *args;
+ 	if (proc == NULL) {
+ 		args = ShellArgs;
+--- a/display.c
++++ b/display.c
+@@ -3005,6 +3005,7 @@
+ 		}
+ 	}
+ #endif
++	ReleasePTYSlave(D_blankerev.fd);
+ 	switch (pid = fork()) {
+ 	case -1:
+ 		Msg(errno, "fork");
+--- a/tty.c
++++ b/tty.c
+@@ -861,9 +861,10 @@
+ 	}
+ 	if ((consredirfd[1] = open(slave, O_RDWR | O_NOCTTY)) < 0) {
+ 		Msg(errno, "%s: could not open detach pty slave", rc_name);
+-		close(consredirfd[0]);
++		ClosePTY(consredirfd[0]);
+ 		return -1;
+ 	}
++	ReleasePTYSlave(consredirfd[0]);
+ 	InitTTY(&new1, 0);
+ 	SetMode(&new1, &new2, 0, 0);
+ 	SetTTY(consredirfd[1], &new2);
